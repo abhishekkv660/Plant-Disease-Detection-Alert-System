@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h3>Plant Disease Detection</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-header">Upload Image</div>
+                            <div class="card-body">
+                                <form method="POST" enctype="multipart/form-data">
+                                    <div class="mb-3">
+                                        <label for="file" class="form-label">Select an image of a plant leaf</label>
+                                        <input type="file" class="form-control" id="file" name="file" accept=".jpg,.jpeg,.png">
+                                    </div>
+                                    <div class="d-grid">
+                                        <button type="submit" class="btn btn-primary">Detect Disease</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">Webcam Capture</div>
+                            <div class="card-body">
+                                <div class="text-center mb-3">
+                                    <div id="cameraFeed" class="mb-3">
+                                        <!-- Webcam video feed -->
+                                        <video id="webcam" autoplay style="max-width: 100%; display: none;"></video>
+                                        <!-- Placeholder for when no webcam feed is available -->
+                                        <div id="placeholder" class="border rounded p-5 text-center text-muted">
+                                            Camera feed will appear here
+                                        </div>
+                                        <!-- Canvas for captured image -->
+                                        <canvas id="canvas" style="display: none;"></canvas>
+                                    </div>
+                                    <button id="captureBtn" class="btn btn-primary mb-2">Capture Image</button>
+                                    <div id="status" class="mt-2"></div>
+                                </div>
+                                <div id="result" style="display: none;">
+                                    <h5>Result:</h5>
+                                    <div class="text-center mb-3">
+                                        <img id="capturedImage" class="img-fluid rounded mb-3" alt="Captured image">
+                                    </div>
+                                    <p><strong>Predicted Class:</strong> <span id="predictedClass"></span></p>
+                                    <p><strong>Confidence:</strong> <span id="confidence"></span>%</p>
+                                    <p><strong>Time:</strong> <span id="timestamp"></span></p>
+                                    <div class="d-flex justify-content-between">
+                                        <button id="resetBtn" class="btn btn-secondary">Capture Another</button>
+                                        <a id="viewHistoryBtn" href="{{ url_for('history') }}" class="btn btn-info">View History</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Variables for webcam capture
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('canvas');
+    const captureBtn = document.getElementById('captureBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const placeholder = document.getElementById('placeholder');
+    const statusDiv = document.getElementById('status');
+    const resultDiv = document.getElementById('result');
+    const capturedImage = document.getElementById('capturedImage');
+
+    // Access the webcam
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => {
+            video.srcObject = stream;
+            video.style.display = 'block';
+            placeholder.style.display = 'none';
+        })
+        .catch(err => {
+            console.error('Error accessing the webcam:', err);
+            statusDiv.innerHTML = '<div class="alert alert-danger">Error accessing webcam. Please allow camera permissions.</div>';
+        });
+
+    // Capture image from webcam
+    captureBtn.addEventListener('click', function() {
+        statusDiv.innerHTML = '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div> Analyzing image...';
+        
+        // Set canvas dimensions to match video
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        // Convert canvas image to base64
+        const imageData = canvas.toDataURL('image/jpeg');
+        
+        // Show the captured image
+        capturedImage.src = imageData;
+        
+        // Send the image to the server for processing
+        fetch('{{ url_for("detect") }}', {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: 'image_data=' + encodeURIComponent(imageData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            statusDiv.innerHTML = '';
+            
+            if (data.success === false) {
+                statusDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+                return;
+            }
+            
+            // Display results
+            document.getElementById('predictedClass').textContent = data.predicted_class;
+            document.getElementById('confidence').textContent = parseFloat(data.confidence).toFixed(2);
+            document.getElementById('timestamp').textContent = data.timestamp;
+            
+            // Show result div and hide capture button
+            resultDiv.style.display = 'block';
+            captureBtn.style.display = 'none';
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            statusDiv.innerHTML = '<div class="alert alert-danger">Error processing image. Please try again.</div>';
+        });
+    });
+
+    // Reset button functionality
+    resetBtn.addEventListener('click', function() {
+        resultDiv.style.display = 'none';
+        captureBtn.style.display = 'block';
+        statusDiv.innerHTML = '';
+        
+        // Make sure the video is still showing
+        if (video.srcObject) {
+            video.style.display = 'block';
+        }
+    });
+    
+    // Stop webcam when navigating away from the page
+    window.addEventListener('beforeunload', function() {
+        if (video.srcObject) {
+            const tracks = video.srcObject.getTracks();
+            tracks.forEach(track => track.stop());
+        }
+    });
+</script>
+{% endblock %}

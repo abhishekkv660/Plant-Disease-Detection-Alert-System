@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h3>Welcome, {{ user.username }}!</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% if user.role != 'admin' %}
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-body text-center">
+                                <h4>Detect Plant Disease</h4>
+                                <p>Use your ESP32-CAM to capture and analyze plant leaf images</p>
+                                <a href="{{ url_for('detect') }}" class="btn btn-primary">Start Detection</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-body text-center">
+                                <h4>View History</h4>
+                                <p>Access your past detection results</p>
+                                <a href="{{ url_for('history') }}" class="btn btn-primary">View History</a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                {% if user.role == 'admin' %}
+                <div class="row mt-3">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h4>Admin Dashboard</h4>
+                                <p>Access user management and system settings</p>
+                                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-primary">Admin Dashboard</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
